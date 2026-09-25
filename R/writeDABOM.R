@@ -82,10 +82,17 @@ writeDABOM = function(file_name = NULL,
       move_prior_text = paste0("\t psi_", site, "[1, 1:n_branch_", site, "] ~ ddirch(", site, "_dirch_vec[1,]); \n",
                                "\t psi_", site, "[2, 1:n_branch_", site, "] ~ ddirch(", site, "_dirch_vec[2,]); \n",
                                "\n",
-                               "\t omega_", site, "[1, 1:n_branch_", site, "] <- zero_vec[1:(n_branch_", site, ")]; \n",
-                               "\t omega_", site, "[1, (n_branch_", site, " + 1)] <- 1; \n",
+                               # "\t omega_", site, "[1, 1:n_branch_", site, "] <- zero_vec[1:(n_branch_", site, ")]; \n",
+                               # "\t omega_", site, "[1, (n_branch_", site, " + 1)] <- 1; \n",
+                               # "\n",
+                               # "\t omega_", site, "[2, 1:n_branch_", site, "] <- psi_", site, "[1,]; \n",
+                               # "\t omega_", site, "[2, (n_branch_", site, " + 1)] <- 0; \n",
+                               "\t omega_", site, "[1, 1:(n_branch_", site, " - 1)] <- zero_vec[1:(n_branch_", site, " - 1)]; \n",
+                               "\t omega_", site, "[1, n_branch_", site, "] <- 1; \n",
+                               "\t omega_", site, "[1, (n_branch_", site, " + 1)] <- 0; \n",
                                "\n",
-                               "\t omega_", site, "[2, 1:n_branch_", site, "] <- psi_", site, "[1,]; \n",
+                               "\t omega_", site, "[2, 1:(n_branch_", site, " - 1)] <- zero_vec[1:(n_branch_", site, " - 1)]; \n",
+                               "\t omega_", site, "[2, n_branch_", site, "] <- 1; \n",
                                "\t omega_", site, "[2, (n_branch_", site, " + 1)] <- 0; \n",
                                "\n",
                                "\t omega_", site, "[3, 1:n_branch_", site, "] <- psi_", site, "[2,]; \n",
@@ -148,12 +155,17 @@ writeDABOM = function(file_name = NULL,
       # if(!is.na(child_num)) {
         if(parent_n_child == 1) {
           a_line = paste0("\t\t a_", site, "[i] ~ dcat( omega_", site, "[(eta_", parent_site, "[i] * fish_type[i] + 1), 1:(n_branch_", site, "+1)] ) \n")
+          eta_line = paste0("\t\t\t\t eta_", site, "[i,j] <- eta_", parent_site, "[i] * equals(a_", site, "[i],j) \n")
         } else {
           a_line = paste0("\t\t a_", site, "[i] ~ dcat( omega_", site, "[(eta_", parent_site, "[i,", child_num, "] * fish_type[i] + 1), 1:(n_branch_", site, "+1)] ) \n")
+          eta_line = paste0("\t\t\t\t eta_", site, "[i,j] <- eta_", parent_site, "[i,", child_num, "] * equals(a_", site, "[i],j) \n")
         }
+        # Gate every physical occupancy indicator, including the residual,
+        # by arrival at this site; an absent fish is not a local stopper.
         fish_pos_text = paste0(a_line,
                                "\t\t\t for (j in 1:n_branch_", site, ")	{ \n",
-                               "\t\t\t\t eta_", site, "[i,j] <- equals(a_", site, "[i],j) # equals(x,y) is a test for equality, returns [1,0] \n",
+                               # "\t\t\t\t eta_", site, "[i,j] <- equals(a_", site, "[i],j) # equals(x,y) is a test for equality, returns [1,0] \n",
+                               eta_line,
                                "\t\t\t }\n")
       } else {
         fish_pos_text = paste0("\t\t a_", site, "[i] ~ dcat( omega_", site, "[fish_type[i] + 1, 1:(n_branch_", site, "+1)] ) \n",
@@ -171,6 +183,7 @@ writeDABOM = function(file_name = NULL,
                         child_num,
                         parent_n_child,
                         a_line,
+                        eta_line,
                         fish_pos_text))
   }
 
@@ -285,10 +298,18 @@ writeDABOM = function(file_name = NULL,
                             "\t }\n",
                             "\n",
                             "\t for(t in 1:n_strata) { \n",
-                            "\t\t omega_", root_site, "[1, 1:n_branch_", root_site, ", t] <- zero_vec[1:(n_branch_", root_site, ")]; \n",
-                            "\t\t omega_", root_site, "[1, (n_branch_", root_site, " + 1), t] <- 1; \n",
+                            # "\t\t omega_", root_site, "[1, 1:n_branch_", root_site, ", t] <- zero_vec[1:(n_branch_", root_site, ")]; \n",
+                            # "\t\t omega_", root_site, "[1, (n_branch_", root_site, " + 1), t] <- 1; \n",
+                            # "\n",
+                            # "\t\t omega_", root_site, "[2, 1:n_branch_", root_site, ", t] <- psi_", root_site, "[1,,t]; \n",
+                            # "\t\t omega_", root_site, "[2, (n_branch_", root_site, " + 1), t] <- 0; \n",
+                            # "\n",
+                            "\t\t omega_", root_site, "[1, 1:(n_branch_", root_site, " - 1), t] <- zero_vec[1:(n_branch_", root_site, " - 1)]; \n",
+                            "\t\t omega_", root_site, "[1, n_branch_", root_site, ", t] <- 1; \n",
+                            "\t\t omega_", root_site, "[1, (n_branch_", root_site, " + 1), t] <- 0; \n",
                             "\n",
-                            "\t\t omega_", root_site, "[2, 1:n_branch_", root_site, ", t] <- psi_", root_site, "[1,,t]; \n",
+                            "\t\t omega_", root_site, "[2, 1:(n_branch_", root_site, " - 1), t] <- zero_vec[1:(n_branch_", root_site, " - 1)]; \n",
+                            "\t\t omega_", root_site, "[2, n_branch_", root_site, ", t] <- 1; \n",
                             "\t\t omega_", root_site, "[2, (n_branch_", root_site, " + 1), t] <- 0; \n",
                             "\n",
                             "\t\t omega_", root_site, "[3, 1:n_branch_", root_site, ", t] <- psi_", root_site, "[2,,t]; \n",

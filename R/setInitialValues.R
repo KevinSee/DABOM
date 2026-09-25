@@ -106,7 +106,10 @@ setInitialValues = function(filter_ch,
     filter(site_code %in% names(n_branch_list)) %>%
     split(list(.$site_code)) %>%
     map(.f = function(x) {
-      not_there = max(x$max_branch) + 1
+      # not_there = max(x$max_branch) + 1
+      # Use the same no-onward-movement code for absent and stopped fish.
+      # Arrival is determined by the parent state in the JAGS model.
+      not_there = max(x$max_branch)
 
       x %>%
         complete(tag_code = unique(filter_ch$tag_code),
