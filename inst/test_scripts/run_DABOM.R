@@ -18,7 +18,7 @@ devtools::load_all()
 
 #-----------------------------------------------------------------
 # pick a DABOM version to test
-root_site = c("LGR", 'PRA', "TUM", "PRO")[3]
+root_site = c("LGR", 'PRA', "TUM", "PRO")[1]
 
 # determine where various test files are located
 ptagis_file_list = list(LGR = "LGR_chnk_cth_2019.csv",
@@ -66,6 +66,7 @@ max_obs_date = if_else(root_site %in% c("TUM", 'LGR'),
 # read in parent-child table
 pc = read_csv(parent_child_file,
               show_col_types = F)
+
 # read in configuration file
 configuration = read_csv(config_file,
                          show_col_types = F)
@@ -96,7 +97,8 @@ filter_ch = prepped_df %>%
 #   sample_n(n_fish) %>%
 #   left_join(filter_ch)
 
-fish_origin = read_csv(ptagis_file) %>%
+fish_origin = read_csv(ptagis_file,
+                       show_col_types = FALSE) %>%
   select(tag_code = `Tag Code`,
          origin = `Mark Rear Type Name`) %>%
   distinct() %>%
@@ -115,8 +117,8 @@ tag_summ = summarizeTagData(filter_ch,
                             bio_data = fish_origin)
 
 # file path to the default and initial model
-# desktop_path = file.path(dirname(path.expand('~')),'Desktop')
-desktop_path = file.path("O:Desktop")
+desktop_path = file.path(dirname(path.expand('~')),'Desktop')
+# desktop_path = file.path("O:Desktop")
 
 
 basic_modNm = file.path(desktop_path,
@@ -171,6 +173,7 @@ jags_params = setSavedParams(model_file = mod_path,
 
 
 # test running the model
+set.seed(123)
 jags = jags.model(mod_path,
                   data = jags_data,
                   inits = init_fnc,
@@ -252,16 +255,20 @@ if(root_site %in% c("PRO", "PRA", 'TUM')) {
 
 
 if(root_site == "PRO") {
-  tot_escp = tibble(origin = c(1,2),
+  tot_escp = tibble(origin_nm = c("Wild", "Hatchery"),
+                    origin = c(1,2),
                     tot_escp = c(1132, 0))
 
 } else if(root_site == "TUM") {
-  tot_escp = tibble(origin = c(1,2),
-                    tot_escp = c(1086, 1378))
+  tot_escp = tibble(origin_nm = c("Wild", "Hatchery"),
+                    origin = c(1,2),
+                    tot_escp = c(323, 1174))
 
 } else if(root_site == "PRA") {
-  # tot_escp = tibble(origin = c(1,2),
-  #                   tot_escp = c(1086, 1378))
+  tot_escp = tibble(origin_nm = c("Wild", "Hatchery"),
+                    origin = c(1,2),
+                    tot_escp = c(1873, 3533),
+                    tot_escp_se = c(77.1, 78.8))
 
 
 } else if(root_site == "LGR") {
@@ -348,8 +355,10 @@ if(root_site == "PRO") {
 
 }
 
+# no uncertainty in total escapement
 if(root_site %in% c("PRO", 'TUM')) {
-  trans_df %>%
+  escp_summ <-
+    trans_df %>%
     left_join(tot_escp,
               by = "origin") %>%
     mutate(escp = tot_escp * value) %>%
@@ -359,9 +368,40 @@ if(root_site %in% c("PRO", 'TUM')) {
     mutate(across(c(mean, median, mode, sd, skew, kurtosis, matches('CI$')),
                   ~ round(.,
                           digits = 2))) %>%
-    arrange(desc(origin), location) %>%
-    as.data.frame()
+    arrange(desc(origin), location)
 }
+
+# some uncertainty in total escapement
+if(root_site %in% c("PRA")) {
+  tot_escp_boot <-
+    tot_escp |>
+    crossing(chain = unique(trans_df$chain)) |>
+    group_by(origin_nm,
+             origin,
+             chain) |>
+    reframe(tot_esc_samp = map2(tot_escp,
+                                tot_escp_se,
+                                .f = function(x, y) {
+                                  tibble(tot_abund = rnorm(max(trans_df$iter),
+                                                           mean = x,
+                                                           sd = y)) %>%
+                                    mutate(iter = 1:n())
+                                })) |>
+    unnest(cols = tot_esc_samp)
+
+  escp_post <-
+    calcAbundPost(move_post = trans_df,
+                  abund_post = tot_escp_boot)
+
+  escp_summ <- summarisePost(escp_post,
+                             abund,
+                             location = param,
+                             origin_nm,
+                             origin)
+
+}
+
+escp_summ
 
 #--------------------------------------
 # issues
