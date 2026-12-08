@@ -364,7 +364,7 @@ update(jags,
        n.iter = 1000)
 ```
 
-Finally, once the adaptation or burn-in phase is complete, the user can take MCMC samples of the posteriors by using the `coda.samples` function. This is where the user tells JAGS which parameters to track. The user can also set a thinning paramater, `thin`, which will save every nth sample, instead of all of them. This is useful to avoid autocorrelations in the MCMC output. Again, we would recommend the following settings:
+Finally, once the adaptation or burn-in phase is complete, the user can take MCMC samples of the posteriors by using the `coda.samples` function. This is where the user tells JAGS which parameters to track. The user can also set a thinning parameter, `thin`, which will save every nth sample, instead of all of them. This is useful to avoid autocorrelations in the MCMC output. Again, we would recommend the following settings:
 
 * `n.iter = 5000`
 * `thin = 10`
@@ -426,13 +426,13 @@ The resulting tibble contains a column describing the MCMC chain that sample is 
 
 ### Total Escapement
 
-In our example, at Tumwater Dam, every fish that moves upstream of the dam is physically moved upstream, after being identified as hatchery or wild. Therefore, the total escapement, by origin, at Tumwater is known precisely, with no standard error (for 2018, there were 317 natural origin Chinook and 1,167 hatchery Chinook). The user can input that by setting up a tibble with origin and total escapement.  
+In our example, at Tumwater Dam, every fish that moves upstream of the dam is physically moved upstream, after being identified as hatchery or wild. Therefore, the total escapement, by origin, at Tumwater is known precisely, with no standard error (for 2018, there were 323 natural origin Chinook and 1,174 hatchery Chinook). The user can input that by setting up a tibble with origin and total escapement.  
 
 ```{r}
 tot_escp = tibble(origin_nm = c("Wild", "Hatchery"),
                   origin = c(1,2),
-                  tot_escp = c(317, 1167),
-                  tot_escp_se = c(31.5, 122.8))
+                  tot_escp = c(323, 1174),
+                  tot_escp_se = c(0, 0))
 ```
 
 Each of the transition probabilities can then be multiplied by this total escapement, resulting in posterior samples of escapement or abundance past each detection site. If there is any uncertainty in the total escapement, we recommend bootstrapping samples of the total escapement with the appropriate mean and standard error (using the same number of bootstrap samples as they have posterior samples of transition probabilities), labeling those bootstraps with a chain number, `chain`, and an iteration number, `iter`. 
